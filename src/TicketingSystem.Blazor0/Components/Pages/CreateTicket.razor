@@ -1,0 +1,80 @@
+@page "/tickets/create"
+@using TicketingSystem.Shared
+@using TicketingSystem.Blazor.Services
+@inject TicketApiClient ApiClient
+@inject NavigationManager Navigation
+
+<PageTitle>Create Ticket</PageTitle>
+
+<h1>Create New Ticket</h1>
+
+<div class="card">
+    <div class="card-body">
+        <EditForm Model="@request" OnValidSubmit="HandleSubmit" FormName="CreateTicketForm">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" />
+
+            <div class="mb-3">
+                <label for="title" class="form-label">Title:</label>
+                <InputText id="title" class="form-control" @bind-Value="request.Title" />
+            </div>
+
+            <div class="mb-3">
+                <label for="description" class="form-label">Description:</label>
+                <InputTextArea id="description" class="form-control" rows="5" @bind-Value="request.Description" />
+            </div>
+
+            <div class="mb-3">
+                <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                    @(isSubmitting ? "Creating..." : "Create Ticket")
+                </button>
+                <button type="button" class="btn btn-secondary ms-2" @onclick="Cancel">
+                    Cancel
+                </button>
+            </div>
+
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <div class="alert alert-@(messageType == "success" ? "success" : "danger")">
+                    @message
+                </div>
+            }
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private CreateTicketRequest request = new();
+    private bool isSubmitting = false;
+    private string? message;
+    private string messageType = "success";
+
+    private async Task HandleSubmit()
+    {
+        isSubmitting = true;
+        message = null;
+
+        var ticketId = await ApiClient.CreateTicketAsync(request);
+
+        if (ticketId.HasValue)
+        {
+            message = "Ticket created successfully!";
+            messageType = "success";
+            
+            // Navigate to the new ticket after a short delay
+            await Task.Delay(1000);
+            Navigation.NavigateTo($"/tickets/{ticketId.Value}");
+        }
+        else
+        {
+            message = "Failed to create ticket. Please try again.";
+            messageType = "danger";
+            isSubmitting = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/tickets");
+    }
+}

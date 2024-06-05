@@ -1,0 +1,170 @@
+@page "/tickets/{id:guid}"
+@using TicketingSystem.Shared
+@using TicketingSystem.Blazor.Services
+@inject TicketApiClient ApiClient
+@inject NavigationManager Navigation
+
+<PageTitle>Ticket Details</PageTitle>
+
+<h1>Ticket Details</h1>
+
+@if (isLoading)
+{
+    <p><em>Loading ticket...</em></p>
+}
+else if (ticket == null)
+{
+    <div class="alert alert-danger">
+        <h4>Ticket Not Found</h4>
+        <p>The requested ticket could not be found.</p>
+        <button class="btn btn-primary" @onclick="GoBack">Back to Tickets</button>
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="card-header">
+            <h3>@ticket.Title</h3>
+        </div>
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <strong>Status:</strong>
+                    <span class="badge bg-@GetStatusBadgeClass(ticket.Status) ms-2">
+                        @ticket.Status
+                    </span>
+                </div>
+                <div class="col-md-6">
+                    <strong>ID:</strong> @ticket.Id
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <strong>Created:</strong> @ticket.CreatedAt.ToLocalTime().ToString("g")
+                </div>
+                <div class="col-md-6">
+                    <strong>Updated:</strong> @ticket.UpdatedAt.ToLocalTime().ToString("g")
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(ticket.SuggestedCategory))
+            {
+                <div class="row mb-3">
+                    <div class="col-12">
+                        <strong>Category:</strong> @ticket.SuggestedCategory
+                    </div>
+                </div>
+            }
+
+            <div class="row mb-3">
+                <div class="col-12">
+                    <strong>Description:</strong>
+                    <p class="mt-2">@ticket.Description</p>
+                </div>
+            </div>
+
+            <hr />
+
+            <div class="row">
+                <div class="col-md-6">
+                    <label for="statusSelect" class="form-label"><strong>Update Status:</strong></label>
+                    <select id="statusSelect" class="form-select" @bind="newStatus">
+                        <option value="@TicketStatus.New">New</option>
+                        <option value="@TicketStatus.InProgress">In Progress</option>
+                        <option value="@TicketStatus.Resolved">Resolved</option>
+                        <option value="@TicketStatus.Closed">Closed</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row mt-3">
+                <div class="col-12">
+                    <button class="btn btn-primary" @onclick="UpdateStatus" disabled="@isSaving">
+                        @(isSaving ? "Saving..." : "Update Status")
+                    </button>
+                    <button class="btn btn-secondary ms-2" @onclick="GoBack">
+                        Back to Tickets
+                    </button>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <div class="alert alert-@(messageType == "success" ? "success" : "danger") mt-3">
+                    @message
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private TicketDto? ticket;
+    private bool isLoading = true;
+    private bool isSaving = false;
+    private TicketStatus newStatus;
+    private string? message;
+    private string messageType = "success";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTicket();
+    }
+
+    private async Task LoadTicket()
+    {
+        isLoading = true;
+        ticket = await ApiClient.GetTicketByIdAsync(Id);
+        if (ticket != null)
+        {
+            newStatus = ticket.Status;
+        }
+        isLoading = false;
+    }
+
+    private async Task UpdateStatus()
+    {
+        if (ticket == null) return;
+
+        isSaving = true;
+        message = null;
+
+        var success = await ApiClient.UpdateTicketStatusAsync(ticket.Id, newStatus);
+
+        if (success)
+        {
+            ticket.Status = newStatus;
+            ticket.UpdatedAt = DateTime.UtcNow;
+            message = "Status updated successfully!";
+            messageType = "success";
+        }
+        else
+        {
+            message = "Failed to update status. Please try again.";
+            messageType = "danger";
+        }
+
+        isSaving = false;
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/tickets");
+    }
+
+    private string GetStatusBadgeClass(TicketStatus status)
+    {
+        return status switch
+        {
+            TicketStatus.New => "primary",
+            TicketStatus.InProgress => "warning",
+            TicketStatus.Resolved => "success",
+            TicketStatus.Closed => "secondary",
+            _ => "secondary"
+        };
+    }
+}

@@ -1,0 +1,166 @@
+@page "/tickets"
+@using TicketingSystem.Shared
+@using TicketingSystem.Blazor.Services
+@inject TicketApiClient ApiClient
+@inject NavigationManager Navigation
+@rendermode InteractiveServer 
+<PageTitle>Tickets</PageTitle>
+
+<h1>Support Tickets</h1>
+
+<div class="mb-3">
+    <label for="statusFilter" class="form-label">Filter by Status:</label>
+    <select id="statusFilter"
+            class="form-select"
+            value="@selectedStatusValue"
+            @onchange="OnStatusFilterChanged">
+        <option value="">All Tickets</option>
+        <option value="@((int)TicketStatus.New)">New</option>
+        <option value="@((int)TicketStatus.InProgress)">In Progress</option>
+        <option value="@((int)TicketStatus.Resolved)">Resolved</option>
+        <option value="@((int)TicketStatus.Closed)">Closed</option>
+    </select>
+</div>
+
+@if (isLoading)
+{
+    <p><em>Loading tickets...</em></p>
+}
+else if (tickets == null || !tickets.Any())
+{
+    <p>No tickets found.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th>Category</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var ticket in tickets)
+            {
+                <tr>
+                    <td>@ticket.Title</td>
+                    <td>
+                        <span class="badge bg-@GetStatusBadgeClass(ticket.Status)">
+                            @ticket.Status
+                        </span>
+                    </td>
+                    <td>@ticket.CreatedAt.ToLocalTime().ToString("g")</td>
+                    <td>@(ticket.SuggestedCategory ?? "N/A")</td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" @onclick="() => ViewDetails(ticket.Id)">
+                            View Details
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+@inject IJSRuntime JS
+
+<h3>Event diagnostics</h3>
+
+<!-- 1) simple select onchange -->
+<select @onchange="TestSelect">
+    <option value="">All</option>
+    <option value="1">One</option>
+    <option value="2">Two</option>
+</select>
+<p>Select changed: @testSelectValue</p>
+
+<!-- 2) simple button onclick -->
+<button @onclick="TestButton">Click me</button>
+<p>Button clicked: @buttonClicks</p>
+
+<!-- 3) JS interop console log test -->
+<button @onclick="CallConsole">Console.log via IJSRuntime</button>
+<p>Last console call: @consoleCalled</p>
+
+@code {
+    private string testSelectValue = "none";
+    private int buttonClicks = 0;
+    private string consoleCalled = "no";
+
+    private void TestSelect(ChangeEventArgs e)
+    {
+        testSelectValue = e.Value?.ToString() ?? "null";
+        Console.WriteLine("TestSelect fired: " + testSelectValue);
+    }
+
+    private void TestButton()
+    {
+        buttonClicks++;
+        Console.WriteLine("Button clicked: " + buttonClicks);
+    }
+
+    private async Task CallConsole()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("console.log", "JS interop test from Blazor");
+            consoleCalled = DateTime.Now.ToString("HH:mm:ss");
+        }
+        catch (Exception ex)
+        {
+            consoleCalled = "error: " + ex.Message;
+        }
+    }
+
+
+    private List<TicketDto>? tickets;
+    private bool isLoading = true;
+    private TicketStatus? selectedStatus;
+    private string selectedStatusValue = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTickets();
+    }
+
+    private async Task LoadTickets()
+    {
+        isLoading = true;
+        tickets = await ApiClient.GetTicketsAsync(selectedStatus);
+        isLoading = false;
+    }
+
+    private async Task OnStatusFilterChanged(ChangeEventArgs e)
+    {
+        selectedStatusValue = e.Value?.ToString() ?? "";
+        if (string.IsNullOrEmpty(selectedStatusValue))
+        {
+            selectedStatus = null;
+        }
+        else
+        {
+            selectedStatus = (TicketStatus)int.Parse(selectedStatusValue);
+        }
+
+        await LoadTickets();
+    }
+
+    private void ViewDetails(Guid ticketId)
+    {
+        Navigation.NavigateTo($"/tickets/{ticketId}");
+    }
+
+    private string GetStatusBadgeClass(TicketStatus status)
+    {
+        return status switch
+        {
+            TicketStatus.New => "primary",
+            TicketStatus.InProgress => "warning",
+            TicketStatus.Resolved => "success",
+            TicketStatus.Closed => "secondary",
+            _ => "secondary"
+        };
+    }
+}
