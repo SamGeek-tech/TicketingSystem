@@ -26,11 +26,11 @@ public class SendGridEmailService : IEmailService
 
         var client = new SendGridClient(apiKey);
         var from = new EmailAddress(
-            _configuration["SendGrid:FromEmail"] ?? "noreply@ticketing.com",
+            _configuration["SendGrid:FromEmail"] ?? "noreply@example.com",
             _configuration["SendGrid:FromName"] ?? "Ticketing System"
         );
         var to = new EmailAddress(
-            _configuration["SendGrid:ToEmail"] ?? "admin@ticketing.com"
+            _configuration["SendGrid:ToEmail"] ?? "admin@example.com"
         );
         var subject = $"New Ticket Created: {ticketTitle}";
         var plainTextContent = $"A new ticket has been created.\n\nTicket ID: {ticketId}\nTitle: {ticketTitle}";

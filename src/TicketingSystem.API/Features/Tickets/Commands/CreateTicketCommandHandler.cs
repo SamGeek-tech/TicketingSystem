@@ -1,4 +1,6 @@
+using Akka.Actor;
 using MediatR;
+using TicketingSystem.API.Actors;
 using TicketingSystem.API.Data;
 using TicketingSystem.API.Models;
 using TicketingSystem.API.Services;
@@ -9,14 +11,20 @@ namespace TicketingSystem.API.Features.Tickets.Commands;
 public class CreateTicketCommandHandler : IRequestHandler<CreateTicketCommand, Guid>
 {
     private readonly TicketingDbContext _context;
-    private readonly IEmailService _emailService;
     private readonly ITicketCategorizationService _categorizationService;
+    private readonly IActorSystemService _actorSystemService;
+    private readonly ILogger<CreateTicketCommandHandler> _logger;
 
-    public CreateTicketCommandHandler(TicketingDbContext context, IEmailService emailService, ITicketCategorizationService categorizationService)
+    public CreateTicketCommandHandler(
+        TicketingDbContext context,
+        ITicketCategorizationService categorizationService,
+        IActorSystemService actorSystemService,
+        ILogger<CreateTicketCommandHandler> logger)
     {
         _context = context;
-        _emailService = emailService;
         _categorizationService = categorizationService;
+        _actorSystemService = actorSystemService;
+        _logger = logger;
     }
 
     public async Task<Guid> Handle(CreateTicketCommand request, CancellationToken cancellationToken)
@@ -35,8 +43,10 @@ public class CreateTicketCommandHandler : IRequestHandler<CreateTicketCommand, G
         _context.Tickets.Add(ticket);
         await _context.SaveChangesAsync(cancellationToken);
 
-        // Send notification email
-        await _emailService.SendTicketCreatedNotificationAsync(ticket.Id, ticket.Title);
+        _logger.LogInformation("Ticket {TicketId} created, dispatching notification to actor", ticket.Id);
+
+        // Dispatch notification message to Akka.NET actor
+        _actorSystemService.NotificationActor.Tell(new TicketCreatedMessage(ticket.Id, ticket.Title), ActorRefs.NoSender);
 
         return ticket.Id;
     }
